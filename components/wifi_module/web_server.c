@@ -61,15 +61,14 @@ void url_decode(char *dst, const char *src) {
 
 /* Handler to save SSID and Password */
 esp_err_t save_handler(httpd_req_t *req) {
-    char buf[128];
+    // Query values can expand to three bytes per input byte when URL encoded.
+    char buf[320];
 
-    char raw_ssid[32], raw_pass[64];
+    char raw_ssid[94], raw_pass[190];
     char decoded_ssid[32], decoded_pass[64];
 
     // Get the query string from the URL
     if (httpd_req_get_url_query_str(req, buf, sizeof(buf)) == ESP_OK) {
-        ESP_LOGI(TAG, "Query received: %s", buf);
-        
         // Parse the ssid and password from the query string
         if (httpd_query_key_value(buf, "ssid", raw_ssid, sizeof(raw_ssid)) == ESP_OK &&
             httpd_query_key_value(buf, "pass", raw_pass, sizeof(raw_pass)) == ESP_OK) {
@@ -78,7 +77,7 @@ esp_err_t save_handler(httpd_req_t *req) {
             url_decode(decoded_ssid, raw_ssid);
             url_decode(decoded_pass, raw_pass);
 
-            ESP_LOGI(TAG, "Decoded SSID: %s, PASS: %s", decoded_ssid, decoded_pass);
+            ESP_LOGI(TAG, "Wi-Fi credentials received over setup AP");
             
             stop_provisioning_manager();
             
