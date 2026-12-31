@@ -57,7 +57,7 @@ esp_err_t save_wifi_credentials(const char* ssid, const char* password) {
 }
 
 static void stop_softap_and_server(void) {
-    ESP_LOGW("WIFI_MOD", "SoftAP timeout reached. Shutting down config mode...");
+    ESP_LOGW("WIFI_MOD", "Provisioning timeout: shutting down SoftAP and web server");
 
     net_monitor_stop();
     
@@ -95,12 +95,13 @@ static void start_provisioning_channels(int timeout_min) {
     }
 
     if (!ble_provisioning_started) {
-        ESP_LOGI("WIFI_MODE", "Proceeding for BLE provisioning advertisement start...");
+        ESP_LOGI("WIFI_MODE", "Starting BLE provisioning; device name=ESP_BLE_VISION");
         start_ble_provisioning();
         ble_provisioning_started = true;
     }
 
     start_provisioning_manager(timeout_min);
+    ESP_LOGI("WIFI_MODE", "Provisioning active over BLE and SoftAP; timeout=%d minute(s)", timeout_min);
     status_led_set(LED_STATE_PROVISIONING);
 }
 
