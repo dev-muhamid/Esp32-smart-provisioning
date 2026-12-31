@@ -15,6 +15,7 @@
 #include "wifi_module.h"
 #include "utilities.h"
 #include "status_led.h"
+#include "provision_networks.h"
 
 static const char *TAG = "BLE_VISION";
 static char ble_ssid[32];
@@ -64,6 +65,10 @@ static const struct ble_gatt_svc_def gatt_svr_svcs[] = {
                 .uuid = BLE_UUID16_DECLARE(GATT_WIFI_PASS_UUID),
                 .access_cb = gatt_svr_access_wifi,
                 .flags = BLE_GATT_CHR_F_WRITE,
+            }, {
+                .uuid = BLE_UUID16_DECLARE(GATT_WIFI_NETWORKS_UUID),
+                .access_cb = gatt_svr_access_wifi,
+                .flags = BLE_GATT_CHR_F_READ,
             }, {
                 0, //No More Characterstics
             }
