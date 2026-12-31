@@ -3,6 +3,7 @@
 #include "wifi_module.h"
 #include "status_led.h"
 #include "utilities.h"
+#include "provision_networks.h"
 #include <ctype.h>
 
 #include <esp_http_server.h>
@@ -22,6 +23,18 @@ const char* html_page = "<html><body>"
 /* Handler for the root page (192.168.4.1) */
 esp_err_t get_handler(httpd_req_t *req) {
     httpd_resp_send(req, html_page, HTTPD_RESP_USE_STRLEN);
+    return ESP_OK;
+}
+
+static esp_err_t networks_handler(httpd_req_t *req) {
+    char json[PROVISION_NETWORK_JSON_CAPACITY];
+    int len = provision_networks_json(json, sizeof(json), true);
+    if (len < 0) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Wi-Fi scan failed");
+        return ESP_OK;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, json, len);
     return ESP_OK;
 }
 
