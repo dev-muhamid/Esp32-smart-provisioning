@@ -122,6 +122,14 @@ void start_webserver(void) {
         };
         httpd_register_uri_handler(server, &uri_get);
 
+        httpd_uri_t uri_networks = {
+            .uri = "/networks",
+            .method = HTTP_GET,
+            .handler = networks_handler,
+            .user_ctx = NULL
+        };
+        httpd_register_uri_handler(server, &uri_networks);
+
         httpd_uri_t uri_save = {
             .uri      = "/save",
             .method   = HTTP_GET,
