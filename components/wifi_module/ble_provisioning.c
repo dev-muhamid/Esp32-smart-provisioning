@@ -86,6 +86,16 @@ static int gatt_svr_access_wifi(uint16_t conn_handle, uint16_t attr_handle, stru
 
     uint16_t uuid = ble_uuid_u16(ctxt->chr->uuid);
 
+    if (uuid == GATT_WIFI_NETWORKS_UUID && ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR) {
+        char json[PROVISION_NETWORK_JSON_CAPACITY];
+        int len = provision_networks_json(json, sizeof(json), false);
+        if (len < 0 || os_mbuf_append(ctxt->om, json, len) != 0) {
+            return BLE_ATT_ERR_UNLIKELY;
+        }
+        ESP_LOGI(TAG, "BLE app requested secured network list (%d bytes)", len);
+        return 0;
+    }
+
     if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR) {
         if (uuid == GATT_WIFI_SSID_UUID) {
             int rc = gatt_copy_value(ble_ssid, sizeof(ble_ssid), ctxt);
