@@ -45,12 +45,8 @@ void url_decode(char *dst, const char *src) {
         if ((*src == '%') &&
             ((a = src[1]) && (b = src[2])) &&
             (isxdigit(a) && isxdigit(b))) {
-            if (a >= 'a') a -= '32';
-            if (a >= 'A') a -= ('A' - 10);
-            else a -= '0';
-            if (b >= 'a') b -= '32';
-            if (b >= 'A') b -= ('A' - 10);
-            else b -= '0';
+            a = (char)(isdigit(a) ? a - '0' : toupper(a) - 'A' + 10);
+            b = (char)(isdigit(b) ? b - '0' : toupper(b) - 'A' + 10);
             *dst++ = (char)((a << 4) | b);
             src += 3;
         } else if (*src == '+') {
