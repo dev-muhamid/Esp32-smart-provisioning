@@ -11,7 +11,8 @@ static int callback_count = 0;
 static TimerHandle_t global_prov_timer = NULL;
 
 static void global_timer_callback(TimerHandle_t xTimer) {
-    ESP_LOGW(TAG, "Provisioning period expired, Shutting down all advertisemnets");
+    (void)xTimer;
+    ESP_LOGW(TAG, "Provisioning timer expired; stopping the setup access point, web server, and BLE advertising");
     for (int i = 0; i < callback_count; i++) {
         if (stop_callbacks[i] != NULL) {
             stop_callbacks[i]();
@@ -35,8 +36,13 @@ void start_provisioning_manager(int timeout_min) {
     if (global_prov_timer == NULL) {
         ESP_LOGE(TAG, "Failed to create provisioning timer");
     } else {
-        xTimerStart(global_prov_timer, 0);
-        ESP_LOGI(TAG, "Provisioning timer started for %d minutes", timeout_min);
+        if (xTimerStart(global_prov_timer, 0) == pdPASS) {
+            ESP_LOGI(TAG, "Provisioning timer started: BLE and SoftAP will remain available for %d minute(s)", timeout_min);
+        } else {
+            ESP_LOGE(TAG, "Failed to start provisioning timer");
+            xTimerDelete(global_prov_timer, 0);
+            global_prov_timer = NULL;
+        }
     }
 }
 
