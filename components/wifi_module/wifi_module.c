@@ -6,6 +6,7 @@
 #include "utilities.h"
 #include "status_led.h"
 #include "net_monitor.h"
+#include "provision_networks.h"
 #include "esp_wifi.h"
 #include "esp_log.h"
 #include "esp_event.h"
@@ -88,6 +89,10 @@ void stop_provisioning_timer(void) {
 static void start_provisioning_channels(int timeout_min) {
     net_monitor_stop();
     wifi_init_softap();
+    ESP_LOGI("WIFI_MODE", "SoftAP provisioning ready: SSID=%s, portal=http://192.168.4.1/", ESP_WIFI_AP_SSID);
+    if (provision_networks_start_scan() != ESP_OK) {
+        ESP_LOGW("WIFI_MODE", "Could not start secured network scan; app can retry through setup AP");
+    }
 
     if (!ble_provisioning_started) {
         ESP_LOGI("WIFI_MODE", "Proceeding for BLE provisioning advertisement start...");
