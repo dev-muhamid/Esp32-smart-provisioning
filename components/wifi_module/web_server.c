@@ -3,6 +3,7 @@
 #include "wifi_module.h"
 #include "status_led.h"
 #include "utilities.h"
+#include "provision_networks.h"
 #include <ctype.h>
 
 #include <esp_http_server.h>
@@ -25,6 +26,18 @@ esp_err_t get_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
+static esp_err_t networks_handler(httpd_req_t *req) {
+    char json[PROVISION_NETWORK_JSON_CAPACITY];
+    int len = provision_networks_json(json, sizeof(json), true);
+    if (len < 0) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Wi-Fi scan failed");
+        return ESP_OK;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, json, len);
+    return ESP_OK;
+}
+
 //Simple URL decoding function
 void url_decode(char *dst, const char *src) {
     char a, b;
@@ -32,12 +45,8 @@ void url_decode(char *dst, const char *src) {
         if ((*src == '%') &&
             ((a = src[1]) && (b = src[2])) &&
             (isxdigit(a) && isxdigit(b))) {
-            if (a >= 'a') a -= '32';
-            if (a >= 'A') a -= ('A' - 10);
-            else a -= '0';
-            if (b >= 'a') b -= '32';
-            if (b >= 'A') b -= ('A' - 10);
-            else b -= '0';
+            a = (char)(isdigit(a) ? a - '0' : toupper(a) - 'A' + 10);
+            b = (char)(isdigit(b) ? b - '0' : toupper(b) - 'A' + 10);
             *dst++ = (char)((a << 4) | b);
             src += 3;
         } else if (*src == '+') {
@@ -52,15 +61,14 @@ void url_decode(char *dst, const char *src) {
 
 /* Handler to save SSID and Password */
 esp_err_t save_handler(httpd_req_t *req) {
-    char buf[128];
+    // Query values can expand to three bytes per input byte when URL encoded.
+    char buf[320];
 
-    char raw_ssid[32], raw_pass[64];
+    char raw_ssid[94], raw_pass[190];
     char decoded_ssid[32], decoded_pass[64];
 
     // Get the query string from the URL
     if (httpd_req_get_url_query_str(req, buf, sizeof(buf)) == ESP_OK) {
-        ESP_LOGI(TAG, "Query received: %s", buf);
-        
         // Parse the ssid and password from the query string
         if (httpd_query_key_value(buf, "ssid", raw_ssid, sizeof(raw_ssid)) == ESP_OK &&
             httpd_query_key_value(buf, "pass", raw_pass, sizeof(raw_pass)) == ESP_OK) {
@@ -69,7 +77,7 @@ esp_err_t save_handler(httpd_req_t *req) {
             url_decode(decoded_ssid, raw_ssid);
             url_decode(decoded_pass, raw_pass);
 
-            ESP_LOGI(TAG, "Decoded SSID: %s, PASS: %s", decoded_ssid, decoded_pass);
+            ESP_LOGI(TAG, "Wi-Fi credentials received over setup AP");
             
             stop_provisioning_manager();
             
@@ -108,6 +116,14 @@ void start_webserver(void) {
             .user_ctx = NULL
         };
         httpd_register_uri_handler(server, &uri_get);
+
+        httpd_uri_t uri_networks = {
+            .uri = "/networks",
+            .method = HTTP_GET,
+            .handler = networks_handler,
+            .user_ctx = NULL
+        };
+        httpd_register_uri_handler(server, &uri_networks);
 
         httpd_uri_t uri_save = {
             .uri      = "/save",

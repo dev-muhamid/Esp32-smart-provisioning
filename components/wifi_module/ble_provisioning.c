@@ -15,6 +15,7 @@
 #include "wifi_module.h"
 #include "utilities.h"
 #include "status_led.h"
+#include "provision_networks.h"
 
 static const char *TAG = "BLE_VISION";
 static char ble_ssid[32];
@@ -65,6 +66,10 @@ static const struct ble_gatt_svc_def gatt_svr_svcs[] = {
                 .access_cb = gatt_svr_access_wifi,
                 .flags = BLE_GATT_CHR_F_WRITE,
             }, {
+                .uuid = BLE_UUID16_DECLARE(GATT_WIFI_NETWORKS_UUID),
+                .access_cb = gatt_svr_access_wifi,
+                .flags = BLE_GATT_CHR_F_READ,
+            }, {
                 0, //No More Characterstics
             }
         },
@@ -81,20 +86,30 @@ static int gatt_svr_access_wifi(uint16_t conn_handle, uint16_t attr_handle, stru
 
     uint16_t uuid = ble_uuid_u16(ctxt->chr->uuid);
 
+    if (uuid == GATT_WIFI_NETWORKS_UUID && ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR) {
+        char json[PROVISION_NETWORK_JSON_CAPACITY];
+        int len = provision_networks_json(json, sizeof(json), false);
+        if (len < 0 || os_mbuf_append(ctxt->om, json, len) != 0) {
+            return BLE_ATT_ERR_UNLIKELY;
+        }
+        ESP_LOGI(TAG, "BLE app requested secured network list (%d bytes)", len);
+        return 0;
+    }
+
     if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR) {
         if (uuid == GATT_WIFI_SSID_UUID) {
             int rc = gatt_copy_value(ble_ssid, sizeof(ble_ssid), ctxt);
             if (rc != 0) {
                 return rc;
             }
-            ESP_LOGI(TAG, "Received SSID via BLE: %s", ble_ssid);
+            ESP_LOGI(TAG, "Received Wi-Fi SSID via BLE");
         }
         if (uuid == GATT_WIFI_PASS_UUID) {
             int rc = gatt_copy_value(ble_pass, sizeof(ble_pass), ctxt);
             if (rc != 0) {
                 return rc;
             }
-            ESP_LOGI(TAG, "Received PASS via BLE: %s", ble_pass);
+            ESP_LOGI(TAG, "Received Wi-Fi password via BLE");
 
             if (strlen(ble_ssid) > 0 && strlen(ble_pass) > 0) {
                 ESP_LOGI(TAG, "Both credentials received via BLE! Saving to NVS...");
@@ -177,6 +192,7 @@ void start_ble_provisioning(void) {
 
 void stop_ble_provisioning(void) {
     ble_shutdown_requested = true;
+    ESP_LOGI(TAG, "Stopping BLE provisioning advertising");
     nimble_port_stop();
     int rc = ble_gap_adv_stop();
     if (rc != 0) {
